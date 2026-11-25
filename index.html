@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261125172713">
+<link rel="stylesheet" href="styles.css?v=20261125172800">
 </head>
 <body>
 <div class="bar">
@@ -56,10 +56,6 @@
     <span class="tag">Dev Summit 2026</span>
     <h1>Submissions are <mark class="hl">closed</mark></h1>
     <p class="lede" id="closedLede">The host has closed this round. Hang tight for the results.</p>
-    <div id="closedKeyWrap" hidden>
-      <h2>The correct order</h2>
-      <ol class="summary" id="closedKey"></ol>
-    </div>
   </section>
 
   <!-- 5. Results (after the host closes submissions) -->
@@ -83,7 +79,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261125172713;
+window.BUILD=20261125172800;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -99,8 +95,8 @@ window.BUILD=20261125172713;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261125172713"></script>
-<script src="shared.js?v=20261125172713"></script>
+<script src="config.js?v=20261125172800"></script>
+<script src="shared.js?v=20261125172800"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -266,21 +262,6 @@ function renderLeaderboard(subs,k){
   });
   wrap.hidden=false;
 }
-function renderClosedKey(k){
-  const wrap=$("closedKeyWrap");
-  if(!k){ wrap.hidden=true; $("closedLede").textContent="The host has closed this round. Hang tight for the results."; return; }
-  const ol=$("closedKey"); ol.innerHTML="";
-  k.order.forEach((p,i)=>{
-    const b=block(p,k), li=document.createElement("li");
-    li.innerHTML=`<span class="n"></span><span></span><span class="d"></span>`;
-    li.children[0].textContent=b.lo!==b.hi?posLabel(b).slice(1):i+1;
-    li.children[1].textContent=label(p)+(b.lo!==b.hi?" (any order)":"");
-    li.children[2].textContent=Number.isInteger(k.days[p])?`${k.days[p]} ${k.days[p]===1?"day":"days"}`:"TBD";
-    ol.appendChild(li);
-  });
-  $("closedLede").textContent="The host has closed this round. Here’s the correct answer.";
-  wrap.hidden=false;
-}
 
 /* ---------- Start ---------- */
 function route(){
@@ -310,8 +291,7 @@ async function checkStatus(){
     if(r.open===false){
       wasClosed=true;
       if(r.key && state.lastSubmit){ renderResults(r.key); renderLeaderboard(r.submissions,r.key); show("results"); }
-      // Only reveal the correct order if this round actually had answers.
-      else { renderClosedKey(Array.isArray(r.submissions) && r.submissions.length ? r.key : null); show("closed"); }
+      else { show("closed"); }
     }
     else if(wasClosed || !$("view-closed").hidden){ wasClosed=false; route(); }
   }catch(e){}
