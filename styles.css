@@ -26,8 +26,8 @@
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--body);position:relative;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:env(safe-area-inset-top,0px);overscroll-behavior-y:none}
+body{margin:0;overscroll-behavior-y:none;background:var(--paper);color:var(--ink);font:17px/1.5 var(--body);position:relative;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--signal);outline-offset:2px}
 [hidden]{display:none !important}

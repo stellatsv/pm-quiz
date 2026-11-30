@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261125172800">
+<link rel="stylesheet" href="styles.css?v=20261130105816">
 </head>
 <body>
 <div class="bar">
@@ -30,7 +30,7 @@
   <section id="view-play" hidden>
     <p class="msg" id="roundNote" hidden style="margin:0 0 12px;font-weight:700;color:var(--accent-text)"></p>
     <h2>Order the steps</h2>
-    <p class="lede" style="margin-bottom:0">Drag the handle to move a step, or focus it and use the arrow keys. Enter the number of days next to each one.</p>
+    <p class="lede" style="margin-bottom:0">Drag the handle to move a step, or focus it and use the arrow keys. Enter the number of days next to each one. Your answers are saved on this phone as you go.</p>
     <ol class="steps" id="steps"></ol>
     <div class="foot">
       <div class="totals">
@@ -79,7 +79,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261125172800;
+window.BUILD=20261130105816;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -95,22 +95,54 @@ window.BUILD=20261125172800;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261125172800"></script>
-<script src="shared.js?v=20261125172800"></script>
+<script src="config.js?v=20261130105816"></script>
+<script src="shared.js?v=20261130105816"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
 const STORE_KEY = "delivery-quiz-gh-v1";
 
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
-function load(){
+// Progress is saved on the phone in two places: browser storage, and a small cookie as a
+// backup for browsers that block storage (some private modes and in-app browsers).
+const COOKIE = "dq1";
+const validState = s => s && Array.isArray(s.order) && s.order.length===PHASES.length && PHASES.every(p=>s.order.includes(p));
+
+// Compact form for the cookie: steps as their position in PHASES.
+function pack(st){
+  const ix=p=>PHASES.indexOf(p);
+  return { t:st.team, o:st.order.map(ix), d:PHASES.map(p=>Number.isInteger(st.days[p])?st.days[p]:null),
+    c:st.clientId, s:st.submitted?1:0, r:st.round, a:st.submittedAt,
+    l:st.lastSubmit ? st.lastSubmit.map(x=>[ix(x.phase),x.days]) : undefined };
+}
+function unpack(c){
+  if(!c || !Array.isArray(c.o) || !Array.isArray(c.d)) return null;
+  const days={}; PHASES.forEach((p,i)=>{ if(Number.isInteger(c.d[i])) days[p]=c.d[i]; });
+  const st={ team:c.t||null, order:c.o.map(i=>PHASES[i]), days, clientId:c.c, submitted:!!c.s, round:c.r, submittedAt:c.a };
+  if(Array.isArray(c.l)) st.lastSubmit=c.l.map(([i,d])=>({phase:PHASES[i],days:d}));
+  return st;
+}
+function readCookie(){
   try{
-    const s=JSON.parse(localStorage.getItem(STORE_KEY));
-    if(s && Array.isArray(s.order) && s.order.length===PHASES.length && PHASES.every(p=>s.order.includes(p))) return s;
-  }catch(e){}
+    const m=document.cookie.match(new RegExp("(?:^|; )"+COOKIE+"=([^;]*)"));
+    return m ? unpack(JSON.parse(decodeURIComponent(m[1]))) : null;
+  }catch(e){ return null; }
+}
+function writeCookie(st){
+  try{ document.cookie=COOKIE+"="+encodeURIComponent(JSON.stringify(pack(st)))+"; max-age=2592000; path=/; SameSite=Lax"; }catch(e){}
+}
+function load(){
+  let s=null;
+  try{ s=JSON.parse(localStorage.getItem(STORE_KEY)); }catch(e){}
+  if(validState(s)) return s;
+  s=readCookie();
+  if(validState(s) && s.team!==undefined) return s;
   return null;
 }
-function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  writeCookie(state);
+}
 function newId(){ return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2)); }
 
 let state = load() || { team:null, order:shuffle(PHASES.slice()), days:{}, clientId:newId() };
@@ -262,6 +294,19 @@ function renderLeaderboard(subs,k){
   });
   wrap.hidden=false;
 }
+
+/* ---------- Never lose progress ---------- */
+// If the page is refreshed, closed or put in the background mid-drag, keep the step where it was dropped.
+function flush(){
+  const ol=$("steps"); if(!ol) return;
+  const ph=ol.querySelector(".step-placeholder"), held=ol.querySelector(".step.dragging");
+  if(ph && held){
+    state.order=[...ol.children].filter(n=>n!==held).map(n=>n===ph?held.dataset.phase:n.dataset.phase);
+  }
+  save();
+}
+window.addEventListener("pagehide",flush);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flush(); });
 
 /* ---------- Start ---------- */
 function route(){
