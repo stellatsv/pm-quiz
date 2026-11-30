@@ -227,3 +227,9 @@ mark.hl{white-space:nowrap;background:var(--accent);color:var(--accent-ink);font
 .lbrow.top{background:var(--soft)}
 .lbrow.mine{box-shadow:inset 4px 0 0 var(--accent)}
 .lbrow.mine .tm{font-weight:700}
+
+/* Admin: editable step names */
+.nm-edit{width:100%;font:600 1rem/1.25 var(--body);color:var(--ink);background:transparent;border:1px dashed var(--line);border-radius:6px;padding:4px 6px;margin-left:-7px}
+.nm-edit:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.nm-edit:focus{outline:none;border-style:solid;border-color:var(--accent);background:var(--surface)}
+.keyname{min-width:0;padding-left:6px}

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261130105816">
+<link rel="stylesheet" href="styles.css?v=20261130145047">
 </head>
 <body>
 <div class="bar">
@@ -79,7 +79,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261130105816;
+window.BUILD=20261130145047;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -95,10 +95,10 @@ window.BUILD=20261130105816;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261130105816"></script>
-<script src="shared.js?v=20261130105816"></script>
+<script src="config.js?v=20261130145047"></script>
+<script src="shared.js?v=20261130145047"></script>
 <script>
-const { cfg, api, $, setMsg, summaryList, label, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
+const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
 const STORE_KEY = "delivery-quiz-gh-v1";
 
@@ -146,6 +146,7 @@ function save(){
 function newId(){ return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2)); }
 
 let state = load() || { team:null, order:shuffle(PHASES.slice()), days:{}, clientId:newId() };
+if(state.labels) setLabels(state.labels);
 if(!state.clientId){ state.clientId=newId(); }
 save();
 
@@ -180,7 +181,7 @@ function renderSteps(){
     const li=document.createElement("li"); li.className="step"; li.dataset.phase=phase;
     li.innerHTML=`<button class="grip" type="button">${GRIP}</button><span class="num"></span><span class="name"></span><label class="days"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off"><span>days</span></label>`;
     li.querySelector(".name").textContent=label(phase);
-    const input=li.querySelector("input");
+    const input=li.querySelector(".days input");
     input.setAttribute("aria-label",`Days for ${label(phase)}`);
     input.value = state.days[phase] ?? "";
     input.addEventListener("input",()=>{
@@ -295,6 +296,18 @@ function renderLeaderboard(subs,k){
   wrap.hidden=false;
 }
 
+/* ---------- Step names set by the host ---------- */
+function refreshNames(){
+  document.querySelectorAll("#steps .step").forEach(li=>{
+    const p=li.dataset.phase;
+    li.querySelector(".name").textContent=label(p);
+    li.querySelector(".days input").setAttribute("aria-label",`Days for ${label(p)}`);
+  });
+  if(!$("steps").children.length) return;
+  renumber();
+  if(!$("view-done").hidden) renderDone();
+}
+
 /* ---------- Never lose progress ---------- */
 // If the page is refreshed, closed or put in the background mid-drag, keep the step where it was dropped.
 function flush(){
@@ -322,6 +335,7 @@ let wasClosed=false;
 async function checkStatus(){
   try{
     const r=await api({action:"status"});
+    if("labels" in r && setLabels(r.labels)){ state.labels=r.labels; save(); refreshNames(); }
     if(typeof r.round==="number"){
       // Answers are stale if the round changed since this phone last checked, or if they
       // were submitted before the current round started (covers phones that never saw a round id).

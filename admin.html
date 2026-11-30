@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261130105816">
+<link rel="stylesheet" href="styles.css?v=20261130145047">
 </head>
 <body>
 <div class="bar">
@@ -44,7 +44,7 @@
 
     <details class="card keypanel" id="keyPanel">
       <summary>Answer key and scoring</summary>
-      <p class="rules" style="margin-top:12px">Drag the steps into the correct order and enter each one’s days. Sequence: full credit in the right place, two-thirds one place off, one-third two places off. Days: credit falls in a straight line to zero at 100% off. Leave days blank for a TBD step; it then counts for order only. Mark neighbouring steps <strong>Any order</strong> to accept them in any arrangement within their positions.</p>
+      <p class="rules" style="margin-top:12px">Drag the steps into the correct order and enter each one’s days. Sequence: full credit in the right place, two-thirds one place off, one-third two places off. Days: credit falls in a straight line to zero at 100% off. Leave days blank for a TBD step; it then counts for order only. Mark neighbouring steps <strong>Any order</strong> to accept them in any arrangement within their positions. Tap a step’s name to rename it; participants see the new name within about 20 seconds.</p>
       <ol class="steps" id="keyRows" style="margin-bottom:8px"></ol>
       <p class="meta" id="groupNote" hidden style="margin:0 0 16px"></p>
       <label class="weight"><span>Balance: <output id="weightOut"></output></span><input type="range" id="weight" min="0" max="100" step="10" value="50"></label>
@@ -59,7 +59,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261130105816;
+window.BUILD=20261130145047;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -75,10 +75,10 @@ window.BUILD=20261130105816;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261130105816"></script>
-<script src="shared.js?v=20261130105816"></script>
+<script src="config.js?v=20261130145047"></script>
+<script src="shared.js?v=20261130145047"></script>
 <script>
-const { cfg, api, $, setMsg, summaryList, label, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
+const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
 const PW_KEY = "delivery-quiz-admin-pw";
 
@@ -137,6 +137,7 @@ async function refresh(quiet){
 $("refreshBtn").onclick=()=>refresh(false);
 
 function applyData(){
+  setLabels(data.labels);
   const saved = data.key || null;
   // A key saved before steps were added or removed can't score fairly: ask for a re-save.
   keyStale = !!saved && (saved.order.length!==PHASES.length || PHASES.some(p=>!saved.order.includes(p)));
@@ -191,14 +192,18 @@ function renderKeyForm(){
   order.forEach(p=>{
     const days = src && src.days && Number.isInteger(src.days[p]) ? src.days[p] : "";
     const li=document.createElement("li"); li.className="step"; li.dataset.phase=p;
-    li.innerHTML=`<button class="grip" type="button">${GRIP}</button><span class="num"></span><span class="name keyname"><span class="nm"></span><button class="flex" type="button" aria-pressed="false">Any order</button></span><label class="days"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="TBD"><span>days</span></label>`;
-    li.querySelector(".nm").textContent=label(p);
+    li.innerHTML=`<button class="grip" type="button">${GRIP}</button><span class="num"></span><span class="name keyname"><input class="nm-edit" type="text" maxlength="120" autocomplete="off" spellcheck="true"><button class="flex" type="button" aria-pressed="false">Any order</button></span><label class="days"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="TBD"><span>days</span></label>`;
+    const nm=li.querySelector(".nm-edit");
+    nm.value=label(p); nm.placeholder=defaultLabel(p);
+    nm.setAttribute("aria-label",`Name of step: ${label(p)}`);
+    nm.addEventListener("input",()=>{ keyDirty=true; });
+    nm.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); nm.blur(); } });
     const fx=li.querySelector(".flex");
     fx.setAttribute("aria-label",`${label(p)} can be in any order with the neighbouring steps marked Any order`);
     const setFlex=on=>{ fx.setAttribute("aria-pressed",String(on)); li.classList.toggle("flexed",on); };
     setFlex(flexSet.has(p));
     fx.addEventListener("click",()=>{ setFlex(fx.getAttribute("aria-pressed")!=="true"); keyDirty=true; describeGroups(); });
-    const inp=li.querySelector("input"); inp.value=days; inp.setAttribute("aria-label",`Correct days for ${label(p)}`);
+    const inp=li.querySelector(".days input"); inp.value=days; inp.setAttribute("aria-label",`Correct days for ${label(p)}`);
     inp.addEventListener("input",()=>{ inp.value=inp.value.replace(/\D/g,"").slice(0,3); keyDirty=true; });
     rows.appendChild(li);
   });
@@ -241,13 +246,21 @@ $("weight").addEventListener("input",()=>{ updateWeight(); keyDirty=true; });
 $("saveKey").onclick=async()=>{
   const msg=$("keyMsg"), rows=[...$("keyRows").children];
   const days={}, tbd=[];
-  rows.forEach(r=>{ const v=r.querySelector("input").value; if(v==="") { tbd.push(label(r.dataset.phase)); days[r.dataset.phase]=null; } else days[r.dataset.phase]=parseInt(v,10); });
+  rows.forEach(r=>{ const v=r.querySelector(".days input").value; if(v==="") { tbd.push(label(r.dataset.phase)); days[r.dataset.phase]=null; } else days[r.dataset.phase]=parseInt(v,10); });
   const order=rows.map(r=>r.dataset.phase), groups=keyGroups();
+  // Step names: keep only the ones that differ from the default; an emptied box goes back to the default.
+  const labels={};
+  rows.forEach(r=>{ const p=r.dataset.phase, v=r.querySelector(".nm-edit").value.trim().replace(/\s+/g," "); if(v && v!==defaultLabel(p)) labels[p]=v; });
   const btn=$("saveKey"); btn.disabled=true; btn.textContent="Saving…";
   try{
-    await api({action:"saveKey", password, key:{order,days,groups,orderWeight:+$("weight").value}});
-    keyDirty=false; setMsg(msg, tbd.length ? `Answer key saved. Days are TBD for ${tbd.join(", ")}, so ${tbd.length===1?"that step counts":"those steps count"} for order only.` : "Answer key saved. Scores below are updated.");
+    await api({action:"saveKey", password, key:{order,days,groups,orderWeight:+$("weight").value}, labels});
+    keyDirty=false;
     await refresh(true);
+    if(Object.keys(labels).length && !("labels" in data)){
+      setMsg(msg,"The answer key saved, but the step names didn’t: the Apps Script is out of date. Paste the latest Code.gs from GitHub, then Deploy → Manage deployments → Edit → New version → Deploy.",true);
+      return;
+    }
+    setMsg(msg, tbd.length ? `Answer key saved. Days are TBD for ${tbd.join(", ")}, so ${tbd.length===1?"that step counts":"those steps count"} for order only.` : "Answer key saved. Scores below are updated.");
   }catch(e){
     setMsg(msg, e.code==="bad_request"
       ? "Google rejected this key, which usually means the Apps Script is out of date. Paste the latest Code.gs from GitHub, then Deploy → Manage deployments → Edit → New version → Deploy."

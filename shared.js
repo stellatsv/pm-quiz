@@ -26,7 +26,17 @@
   }
 
   const $ = id => document.getElementById(id);
-  const label = p => (cfg.PHASE_LABELS && cfg.PHASE_LABELS[p]) || p;
+  // Step names: the host's edits (from the admin page) win, then PHASE_LABELS in config.js,
+  // then the internal phase id. The id never changes, so renaming never affects answers or scores.
+  let custom = {};
+  const defaultLabel = p => (cfg.PHASE_LABELS && cfg.PHASE_LABELS[p]) || p;
+  const label = p => custom[p] || defaultLabel(p);
+  // Returns true if the names changed.
+  function setLabels(obj) {
+    const next = obj && typeof obj === "object" ? obj : {};
+    if (JSON.stringify(next) === JSON.stringify(custom)) return false;
+    custom = next; return true;
+  }
 
   function setMsg(el, text, err) {
     el.hidden = !text; el.textContent = text || ""; el.classList.toggle("err", !!err);
@@ -262,5 +272,5 @@
     return rows;
   }
 
-  window.Quiz = { cfg, api, $, setMsg, summaryList, label, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows };
+  window.Quiz = { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows };
 })();

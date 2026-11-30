@@ -49,5 +49,5 @@ Every answer is also kept as a row in the **Submissions** tab of your Google She
 ## Good to know
 - If you edit `Code.gs` later, redeploy with **Deploy → Manage deployments → Edit → Version: New version** so the URL stays the same.
 - To change the admin password, update `ADMIN_PASSWORD` in Script properties. No redeploy is needed.
-- To add, remove or reorder phases, edit `PHASES` in `config.js` only, then re-save the answer key on the admin page. To rename a phase on screen without affecting saved data, use `PHASE_LABELS`.
+- To add, remove or reorder phases, edit `PHASES` in `config.js` only, then re-save the answer key on the admin page. To rename a step, edit its name in the answer key on the admin page and save; participants see it within about 20 seconds. Renaming never affects saved answers or scores. `PHASE_LABELS` in `config.js` sets the default names.
 - The quiz is open to anyone with the link, and team choice is on the honour system.

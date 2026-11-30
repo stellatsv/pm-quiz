@@ -37,7 +37,10 @@ function doPost(e) {
 
   switch (req.action) {
     case "results": return results_();
-    case "saveKey": return saveKey_(req.key);
+    case "saveKey": {
+      if (req.labels !== undefined && !saveLabels_(req.labels)) return json({ ok: false, error: "bad_request" });
+      return saveKey_(req.key);
+    }
     case "newRound":
       props_().setProperty("RESET_AT", String(Date.now()));
       return json({ ok: true });
@@ -109,6 +112,7 @@ function results_() {
     open: isOpen_(),
     resetAt: resetAt,
     key: keyRaw ? JSON.parse(keyRaw) : null,
+    labels: labels_(),
     submissions: submissions
   });
 }
@@ -147,6 +151,29 @@ function saveKey_(key) {
   return json({ ok: true });
 }
 
+/* ---------- Step names (set on the admin page, shown to everyone) ---------- */
+
+function labels_() {
+  const raw = props_().getProperty("LABELS");
+  try { return raw ? JSON.parse(raw) : {}; } catch (err) { return {}; }
+}
+
+function saveLabels_(labels) {
+  if (!labels || typeof labels !== "object" || Array.isArray(labels)) return false;
+  const clean = {};
+  const keys = Object.keys(labels);
+  if (keys.length > MAX_PHASES) return false;
+  for (const p of keys) {
+    const v = labels[p];
+    if (!validPhase_(p) || typeof v !== "string") return false;
+    const t = v.trim().replace(/\s+/g, " ");
+    if (t.length > 120) return false;
+    if (t) clean[p] = t;
+  }
+  props_().setProperty("LABELS", JSON.stringify(clean));
+  return true;
+}
+
 /* ---------- Helpers ---------- */
 
 function validPhase_(p) {
@@ -172,7 +199,7 @@ function checkPassword_(given) {
 // Once submissions are closed, it also carries the answer key so phones can show results.
 function status_() {
   const open = isOpen_();
-  const out = { ok: true, open: open, round: Number(props_().getProperty("RESET_AT") || 0) };
+  const out = { ok: true, open: open, round: Number(props_().getProperty("RESET_AT") || 0), labels: labels_() };
   if (!open) {
     const keyRaw = props_().getProperty("KEY");
     if (keyRaw) {
