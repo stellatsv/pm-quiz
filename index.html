@@ -7,13 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261130145047">
+<link rel="stylesheet" href="styles.css?v=20261201162800">
 </head>
 <body>
 <div class="bar">
   <span class="brand"><img class="logo-color" src="assets/logo-color.png" alt="Upstream"><img class="logo-dark" src="assets/logo-dark.png" alt="Upstream">Delivery Quiz</span>
   <button class="chip" id="teamChip" type="button" hidden></button>
 </div>
+<div class="timer" id="timer" role="timer" aria-live="off" hidden><span class="tlabel" id="timerLabel">Time left</span><span class="tval" id="timerVal">5:00</span></div>
 
 <main>
   <!-- 1. Team -->
@@ -30,7 +31,7 @@
   <section id="view-play" hidden>
     <p class="msg" id="roundNote" hidden style="margin:0 0 12px;font-weight:700;color:var(--accent-text)"></p>
     <h2>Order the steps</h2>
-    <p class="lede" style="margin-bottom:0">Drag the handle to move a step, or focus it and use the arrow keys. Enter the number of days next to each one. Your answers are saved on this phone as you go.</p>
+    <p class="lede" style="margin-bottom:0">Drag the handle to move a step, or focus it and use the arrow keys. Enter the number of days next to each one. Your answers are saved on this phone as you go, and sent automatically when the timer runs out.</p>
     <ol class="steps" id="steps"></ol>
     <div class="foot">
       <div class="totals">
@@ -79,7 +80,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261130145047;
+window.BUILD=20261201162800;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -95,8 +96,8 @@ window.BUILD=20261130145047;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261130145047"></script>
-<script src="shared.js?v=20261130145047"></script>
+<script src="config.js?v=20261201162800"></script>
+<script src="shared.js?v=20261201162800"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -187,7 +188,7 @@ function renderSteps(){
     input.addEventListener("input",()=>{
       input.value=input.value.replace(/\D/g,"").slice(0,3);
       if(input.value==="") delete state.days[phase]; else state.days[phase]=parseInt(input.value,10);
-      save(); updateFooter();
+      state.touched=true; save(); updateFooter();
     });
     ol.appendChild(li);
   });
@@ -200,7 +201,7 @@ function renumber(){
   });
 }
 makeSortable($("steps"), ()=>syncOrder());
-function syncOrder(){ state.order=[...$("steps").children].map(li=>li.dataset.phase); save(); renumber(); updateFooter(); }
+function syncOrder(){ state.order=[...$("steps").children].map(li=>li.dataset.phase); state.touched=true; save(); renumber(); updateFooter(); }
 
 /* ---------- Footer ---------- */
 function updateFooter(){
@@ -217,36 +218,68 @@ function updateFooter(){
     s.style.width=(v/total*100)+"%"; s.style.background=`var(${cols[i%4]})`; s.title=`${i+1}. ${label(p)}: ${v} days`;
     track.appendChild(s);
   });
-  $("submitBtn").disabled = missing>0;
+  $("submitBtn").disabled = missing>0 || timeUp();
   document.querySelectorAll(".days input").forEach(inp=>inp.classList.toggle("empty",inp.value===""));
 }
 
 /* ---------- Submit ---------- */
-$("submitBtn").onclick=async()=>{
+$("submitBtn").onclick=()=>submitAnswer(false);
+// auto: the timer ran out, so send what is on screen; steps without days count as 0 days.
+async function submitAnswer(auto){
   const btn=$("submitBtn"), msg=$("submitMsg");
-  const steps=state.order.map(p=>({phase:p,days:state.days[p]}));
+  const steps=state.order.map(p=>({phase:p,days:Number.isInteger(state.days[p])?state.days[p]:0}));
   btn.disabled=true; btn.textContent="Submitting…"; setMsg(msg,"");
   try{
     await api({action:"submit", team:state.team, steps, clientId:state.clientId});
-    state.submitted=true; state.lastSubmit=steps; state.submittedAt=Date.now(); save(); renderDone(); show("done");
+    state.submitted=true; state.lastSubmit=steps; state.submittedAt=Date.now(); state.autoSubmitted=auto; save(); renderDone(); show("done");
   }catch(err){
     if(err.code==="closed"){ show("closed"); }
     else if(err.code==="not_configured"){ setMsg(msg,"This quiz isn’t connected to its answer sheet yet. Ask the host to finish setup.",true); }
     else if(err.code==="bad_request"){ setMsg(msg,"The quiz couldn’t accept this answer. Please let the host know.",true); }
+    else if(auto){ state.autoFor=0; nextAutoTry=Date.now()+5000; save(); setMsg(msg,"Time’s up, but your answer didn’t send. Trying again…",true); }
     else { setMsg(msg,"The answer didn’t save. Check your connection and select Submit answer again.",true); }
   }finally{ btn.textContent="Submit answer"; updateFooter(); }
-};
+}
 
 function renderDone(){
-  const steps=state.order.map(p=>({phase:p,days:state.days[p]}));
-  $("doneLede").textContent=`${state.team}’s answer is in. You can change it until the host closes submissions; your latest answer is the one that counts.`;
+  const steps=state.lastSubmit || state.order.map(p=>({phase:p,days:state.days[p]}));
+  $("doneLede").textContent = timeUp()
+    ? (state.autoSubmitted ? `Time’s up! ${state.team}’s answer was submitted automatically. Hang tight for the results.` : `Time’s up! ${state.team}’s answer is in. Hang tight for the results.`)
+    : `${state.team}’s answer is in. You can change it until the time runs out or the host closes submissions; your latest answer is the one that counts.`;
+  $("editBtn").hidden = timeUp();
   summaryList($("doneSummary"),steps);
 }
 $("editBtn").onclick=()=>{ renderSteps(); show("play"); };
 
+/* ---------- Countdown set by the host ---------- */
+let timerEnd=0, clockSkew=0, nextAutoTry=0;
+const timeLeft = () => timerEnd ? timerEnd-(Date.now()+clockSkew) : Infinity;
+function timeUp(){ return !!timerEnd && timeLeft()<=0; }
+function fmt(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
+let wasUp=false;
+function tick(){
+  const el=$("timer"), onScreen=!$("view-team").hidden || !$("view-play").hidden || !$("view-done").hidden;
+  el.hidden = !timerEnd || !onScreen;
+  if(!timerEnd){ if(wasUp){ wasUp=false; updateFooter(); if(!$("view-done").hidden) renderDone(); } return; }
+  const left=timeLeft(), up=left<=0;
+  $("timerLabel").textContent = up ? "Time’s up" : "Time left";
+  $("timerVal").textContent = up ? "0:00" : fmt(left);
+  el.classList.toggle("urgent", !up && left<=60000);
+  el.classList.toggle("up", up);
+  if(up!==wasUp){ wasUp=up; updateFooter(); if(!$("view-done").hidden) renderDone(); }
+  // Send this phone's answer once when time runs out (within 10 minutes, so a phone opened
+  // long after the round doesn't send an untouched answer).
+  if(up && left>-600000 && Date.now()>=nextAutoTry && state.autoFor!==timerEnd && state.team && !$("view-play").hidden && (state.touched || Object.keys(state.days).length)){
+    state.autoFor=timerEnd; save(); submitAnswer(true);
+  }
+}
+setInterval(tick,1000);
+
 // Clear this phone's answers: fresh shuffle, no days. Keeps the team and the person.
 function resetAnswers(note){
-  state.order=shuffle(PHASES.slice()); state.days={}; state.submitted=false; delete state.lastSubmit; delete state.submittedAt; save();
+  state.order=shuffle(PHASES.slice()); state.days={}; state.submitted=false;
+  for(const k of ["lastSubmit","submittedAt","touched","autoSubmitted","autoFor"]) delete state[k];
+  save();
   setMsg($("submitMsg"),"");
   setMsg($("roundNote"),note||"");
   if(state.team){ renderSteps(); show("play"); } else { renderTeams(); show("team"); }
@@ -336,6 +369,7 @@ async function checkStatus(){
   try{
     const r=await api({action:"status"});
     if("labels" in r && setLabels(r.labels)){ state.labels=r.labels; save(); refreshNames(); }
+    if(typeof r.now==="number"){ clockSkew=r.now-Date.now(); timerEnd=Number(r.timerEnd)||0; tick(); }
     if(typeof r.round==="number"){
       // Answers are stale if the round changed since this phone last checked, or if they
       // were submitted before the current round started (covers phones that never saw a round id).

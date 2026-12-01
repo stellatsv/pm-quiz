@@ -35,7 +35,10 @@ No sign-in is needed to take the quiz. The admin password is checked by Google A
 1. Open the admin page, sign in, and fill in **Answer key and scoring** (positions, days, and the sequence/days balance). Save.
 2. Share the quiz link with the teams. Answers appear on the admin page within 15 seconds.
 3. Select **Close submissions** when time is up. Within about 20 seconds, everyone who submitted sees their personal results: their score and, for each step, whether they had the right position and days, with the correct answer. Anyone who didn't submit sees the correct order.
-4. To run it again, select **Start a new round**. It clears the board, resets everyone's phone and reopens submissions in one go.
+4. To run it again, select **Start a new round** (twice, to confirm). It clears the board, resets everyone's phone and the timer, and reopens submissions in one go.
+
+### Timer
+Select **Start 5-minute timer** on the admin page when teams should begin. Every phone shows the same countdown at the top of the screen (within about 20 seconds), turning red in the last minute. When it reaches zero, each phone sends its answer automatically (steps with no days count as 0), and players can no longer edit. Then select **Close submissions** to show the results. Change the length with `TIMER_MINUTES` in `config.js`.
 
 Every answer is also kept as a row in the **Submissions** tab of your Google Sheet, including earlier rounds.
 

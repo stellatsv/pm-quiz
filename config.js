@@ -7,6 +7,9 @@ window.QUIZ_CONFIG = {
   // Team names shown on the first screen.
   TEAMS: ["PMM", "SA", "NET", "EIT", "DevOps", "Support", "DM", "AM", "Sales", "Pre-Sales", "Management"],
 
+  // Length of the countdown the host starts from the admin page.
+  TIMER_MINUTES: 5,
+
   // How a phase is shown on screen, if different from its name below.
   // Renaming here needs no change to the Apps Script.
   PHASE_LABELS: { "Launch": "Launch Actions", "SD Creation": "Service Description Process", "MNO Integration Details": "MNO Integration Details Provision", "E2E Testing": "Upstream E2E Testing", "UAT": "Customer UAT", "Integration": "External/Internal Integration", "Configuration": "Configuration of Internal Systems (e.g. Dryad, Curry, Icarus etc.)", "Portal": "Portal Development" },

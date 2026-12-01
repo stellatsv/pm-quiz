@@ -233,3 +233,13 @@ mark.hl{white-space:nowrap;background:var(--accent);color:var(--accent-ink);font
 .nm-edit:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 .nm-edit:focus{outline:none;border-style:solid;border-color:var(--accent);background:var(--surface)}
 .keyname{min-width:0;padding-left:6px}
+
+/* Countdown set by the host: stays at the top of the screen while players scroll. */
+.timer{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:center;gap:10px;max-width:760px;margin:0 auto;padding:10px 20px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.timer .tlabel{font-size:.875rem;letter-spacing:.08em;text-transform:uppercase}
+.timer .tval{font:700 1.5rem/1 var(--head);font-variant-numeric:tabular-nums}
+.timer.urgent{background:var(--danger);color:#fff;animation:tpulse 1s ease-in-out infinite}
+.timer.up{background:var(--signal);color:var(--paper)}
+@keyframes tpulse{50%{opacity:.75}}
+@media (prefers-reduced-motion:reduce){.timer.urgent{animation:none}}
+.timerctl{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}

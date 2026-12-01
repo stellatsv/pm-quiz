@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261130145047">
+<link rel="stylesheet" href="styles.css?v=20261201162800">
 </head>
 <body>
 <div class="bar">
@@ -38,6 +38,8 @@
       <span class="status" id="statusLabel">Submissions open</span>
       <button class="secondary" id="toggleOpen" type="button">Close submissions</button>
       <button class="secondary" id="roundBtn" type="button">Start a new round</button>
+      <button class="secondary" id="timerBtn" type="button">Start timer</button>
+      <span class="timerctl" id="timerState" hidden></span>
       <button class="secondary" id="refreshBtn" type="button">Refresh</button>
     </div>
     <p class="msg" id="resultsMsg" hidden></p>
@@ -59,7 +61,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261130145047;
+window.BUILD=20261201162800;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -75,8 +77,8 @@ window.BUILD=20261130145047;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261130145047"></script>
-<script src="shared.js?v=20261130145047"></script>
+<script src="config.js?v=20261201162800"></script>
+<script src="shared.js?v=20261201162800"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -153,8 +155,43 @@ function applyData(){
   $("statusLabel").textContent = open ? "Submissions open" : "Submissions closed";
   $("statusLabel").classList.toggle("closed", !open);
   $("toggleOpen").textContent = open ? "Close submissions" : "Reopen submissions";
+  if(typeof data.now==="number"){ clockSkew=data.now-Date.now(); timerEnd=Number(data.timerEnd)||0; }
+  tickTimer();
   renderResults();
 }
+
+/* ---------- Countdown on everyone's phone ---------- */
+const TIMER_MIN = Number(cfg.TIMER_MINUTES)||5;
+let timerEnd=0, clockSkew=0;
+$("timerBtn").textContent=`Start ${TIMER_MIN}-minute timer`;
+function tickTimer(){
+  const st=$("timerState"), b=$("timerBtn");
+  if(b.disabled) return;
+  if(!timerEnd){ st.hidden=true; b.textContent=`Start ${TIMER_MIN}-minute timer`; return; }
+  const left=timerEnd-(Date.now()+clockSkew);
+  st.hidden=false;
+  if(left>0){
+    const s=Math.ceil(left/1000);
+    st.textContent=`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} left`;
+    b.textContent="Stop timer";
+  }else{
+    st.textContent="⏱ Time’s up: answers were sent. Close submissions when you’re ready.";
+    b.textContent=`Restart ${TIMER_MIN}-minute timer`;
+  }
+}
+setInterval(tickTimer,1000);
+$("timerBtn").onclick=async()=>{
+  const b=$("timerBtn"), running=timerEnd && timerEnd-(Date.now()+clockSkew)>0;
+  b.disabled=true;
+  try{
+    const r=await api(running ? {action:"stopTimer", password} : {action:"startTimer", password, minutes:TIMER_MIN});
+    if(typeof r.now!=="number"){ throw Object.assign(new Error("old"),{code:"old_backend"}); }
+    clockSkew=r.now-Date.now(); timerEnd=Number(r.timerEnd)||0;
+    setMsg($("resultsMsg"), running ? "Timer stopped." : `Timer started. Phones show it within about 20 seconds; answers are sent automatically when it ends.`);
+  }catch(e){
+    setMsg($("resultsMsg"), e.code==="bad_request"||e.code==="old_backend" ? "The timer needs the updated Apps Script. Paste the new Code.gs and deploy a new version." : "The timer didn’t change. Try again.", true);
+  }finally{ b.disabled=false; tickTimer(); }
+};
 
 /* ---------- Open / close and rounds ---------- */
 $("toggleOpen").onclick=async()=>{
@@ -173,7 +210,7 @@ $("roundBtn").onclick=async()=>{
     // A new round always starts open, so teams can play straight away.
     if(data && data.open===false) await api({action:"setOpen", password, open:true});
     await refresh(true);
-    setMsg($("resultsMsg"),"New round started. The board is clear and submissions are open.");
+    setMsg($("resultsMsg"),"New round started. The board is clear, submissions are open and the timer is reset.");
   }
   catch(e){ setMsg($("resultsMsg"),"The new round didn’t start. Try again.",true); }
   finally{ b.disabled=false; }

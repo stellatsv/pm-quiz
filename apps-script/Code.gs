@@ -43,7 +43,19 @@ function doPost(e) {
     }
     case "newRound":
       props_().setProperty("RESET_AT", String(Date.now()));
+      props_().deleteProperty("TIMER_END");
       return json({ ok: true });
+    case "startTimer": {
+      // Every phone counts down to the same moment, so all teams finish together.
+      const m = Math.round(Number(req.minutes));
+      const minutes = m >= 1 && m <= 60 ? m : 5;
+      const end = Date.now() + minutes * 60000;
+      props_().setProperty("TIMER_END", String(end));
+      return json({ ok: true, timerEnd: end, now: Date.now() });
+    }
+    case "stopTimer":
+      props_().deleteProperty("TIMER_END");
+      return json({ ok: true, timerEnd: 0, now: Date.now() });
     case "setOpen":
       props_().setProperty("OPEN", req.open ? "true" : "false");
       return json({ ok: true, open: !!req.open });
@@ -113,6 +125,8 @@ function results_() {
     resetAt: resetAt,
     key: keyRaw ? JSON.parse(keyRaw) : null,
     labels: labels_(),
+    timerEnd: timerEnd_(),
+    now: Date.now(),
     submissions: submissions
   });
 }
@@ -199,7 +213,9 @@ function checkPassword_(given) {
 // Once submissions are closed, it also carries the answer key so phones can show results.
 function status_() {
   const open = isOpen_();
-  const out = { ok: true, open: open, round: Number(props_().getProperty("RESET_AT") || 0), labels: labels_() };
+  // timerEnd: when the host's countdown ends (0 = no timer). now: the server clock, so phones
+  // with a wrong clock still show the right time left.
+  const out = { ok: true, open: open, round: Number(props_().getProperty("RESET_AT") || 0), labels: labels_(), timerEnd: timerEnd_(), now: Date.now() };
   if (!open) {
     const keyRaw = props_().getProperty("KEY");
     if (keyRaw) {
@@ -209,6 +225,10 @@ function status_() {
     }
   }
   return out;
+}
+
+function timerEnd_() {
+  return Number(props_().getProperty("TIMER_END") || 0);
 }
 
 function isOpen_() {
