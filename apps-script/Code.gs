@@ -52,10 +52,12 @@ function doPost(e) {
       return json({ ok: true, timerEnd: now + minutes * 60000, now: Date.now() });
     }
     case "endRound": {
-      // End early: the countdown hits zero now, phones send their answers, then submissions close.
-      const now = Date.now();
-      props_().setProperty("TIMER_END", String(now));
-      return json({ ok: true, timerEnd: now, now: Date.now() });
+      // End early: the countdown jumps to 10 seconds, so every phone hears about it before zero
+      // and sends its answer; then submissions close as usual.
+      const now = Date.now(), cur = timerEnd_();
+      const end = cur && cur < now + 10000 ? cur : now + 10000;
+      props_().setProperty("TIMER_END", String(end));
+      return json({ ok: true, timerEnd: end, now: Date.now() });
     }
     case "setOpen":
       props_().setProperty("OPEN", req.open ? "true" : "false");
@@ -233,7 +235,7 @@ function timerEnd_() {
 }
 
 // Time after the countdown ends for the last automatic answers to arrive.
-const CLOSE_GRACE_MS = 30000;
+const CLOSE_GRACE_MS = 10000;
 
 function isOpen_() {
   if (props_().getProperty("OPEN") === "false") return false;

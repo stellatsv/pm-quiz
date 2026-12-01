@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201231126">
+<link rel="stylesheet" href="styles.css?v=20261201231226">
 </head>
 <body>
 <div class="bar">
@@ -81,7 +81,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261201231126;
+window.BUILD=20261201231226;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -97,8 +97,8 @@ window.BUILD=20261201231126;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261201231126"></script>
-<script src="shared.js?v=20261201231126"></script>
+<script src="config.js?v=20261201231226"></script>
+<script src="shared.js?v=20261201231226"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, slots, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -404,9 +404,13 @@ async function checkStatus(){
   }catch(e){}
   // Check more often while waiting, so the round starts on every phone within a few seconds.
   clearTimeout(statusTimer);
-  statusTimer=setTimeout(()=>{ if(document.visibilityState==="visible") checkStatus(); else statusTimer=0; }, roundRunning ? 20000 : 8000);
+  // Results: check right when submissions close (10 s after zero), so they appear at once.
+  let wait = roundRunning ? 8000 : 4000;
+  if(roundRunning && timerEnd){ const closeIn=timerEnd+CLOSE_GRACE_MS+800-(Date.now()+clockSkew); if(closeIn>0) wait=Math.min(wait,closeIn); }
+  statusTimer=setTimeout(()=>{ if(document.visibilityState==="visible") checkStatus(); else statusTimer=0; }, wait);
 }
 let statusTimer=0;
+const CLOSE_GRACE_MS=10000; // must match the Apps Script
 checkStatus();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkStatus(); });
 </script>
