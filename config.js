@@ -18,7 +18,7 @@ window.QUIZ_CONFIG = {
   // so you can add or remove phases without redeploying it. After a change, re-save the
   // answer key on the admin page.
   PHASES: [
-    "Engagement Checklist", "SD Creation", "Solution Analysis", "Project Plan", "Content Preparation",
+    "Engagement Checklist", "SD Creation", "Solution Analysis", "Content Preparation",
     "MNO Content Approval", "MNO Integration Details", "Portal",
     "System Delivery (Curry, Dryad, Reporting, SecureD)", "Integration", "Configuration",
     "E2E Testing", "UAT", "Launch"

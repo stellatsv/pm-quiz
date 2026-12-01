@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201225012">
+<link rel="stylesheet" href="styles.css?v=20261201225244">
 </head>
 <body>
 <div class="bar">
@@ -21,7 +21,7 @@
   <section id="view-team">
     <span class="tag">Dev Summit 2026 · Quiz time</span>
     <h1>Put the launch <mark class="hl">in order</mark></h1>
-    <p class="lede">Choose your team, then drag the eleven steps of a project delivery into the order they happen and estimate how many days each one takes.</p>
+    <p class="lede">Choose your team, then drag the steps of a project delivery into the order they happen and estimate how many days each one takes.</p>
     <h2>Which team are you on?</h2>
     <ul class="teams" id="teamList"></ul>
     <div class="actions"><button class="primary" id="startBtn" disabled>Start</button></div>
@@ -80,7 +80,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261201225012;
+window.BUILD=20261201225244;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -96,8 +96,8 @@ window.BUILD=20261201225012;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261201225012"></script>
-<script src="shared.js?v=20261201225012"></script>
+<script src="config.js?v=20261201225244"></script>
+<script src="shared.js?v=20261201225244"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, slots, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
