@@ -41,21 +41,22 @@ function doPost(e) {
       if (req.labels !== undefined && !saveLabels_(req.labels)) return json({ ok: false, error: "bad_request" });
       return saveKey_(req.key);
     }
-    case "newRound":
-      props_().setProperty("RESET_AT", String(Date.now()));
-      props_().deleteProperty("TIMER_END");
-      return json({ ok: true });
-    case "startTimer": {
-      // Every phone counts down to the same moment, so all teams finish together.
+    case "newRound": {
+      // One click runs a whole round: clear the board, open submissions and start the countdown.
+      // When the countdown ends, phones send their answers and submissions close by themselves
+      // CLOSE_GRACE_MS later, so everyone sees the results without any further clicks.
+      const now = Date.now();
       const m = Math.round(Number(req.minutes));
       const minutes = m >= 1 && m <= 60 ? m : 5;
-      const end = Date.now() + minutes * 60000;
-      props_().setProperty("TIMER_END", String(end));
-      return json({ ok: true, timerEnd: end, now: Date.now() });
+      props_().setProperties({ RESET_AT: String(now), OPEN: "true", TIMER_END: String(now + minutes * 60000) });
+      return json({ ok: true, timerEnd: now + minutes * 60000, now: Date.now() });
     }
-    case "stopTimer":
-      props_().deleteProperty("TIMER_END");
-      return json({ ok: true, timerEnd: 0, now: Date.now() });
+    case "endRound": {
+      // End early: the countdown hits zero now, phones send their answers, then submissions close.
+      const now = Date.now();
+      props_().setProperty("TIMER_END", String(now));
+      return json({ ok: true, timerEnd: now, now: Date.now() });
+    }
     case "setOpen":
       props_().setProperty("OPEN", req.open ? "true" : "false");
       return json({ ok: true, open: !!req.open });
@@ -231,8 +232,13 @@ function timerEnd_() {
   return Number(props_().getProperty("TIMER_END") || 0);
 }
 
+// Time after the countdown ends for the last automatic answers to arrive.
+const CLOSE_GRACE_MS = 30000;
+
 function isOpen_() {
-  return props_().getProperty("OPEN") !== "false";
+  if (props_().getProperty("OPEN") === "false") return false;
+  const end = timerEnd_();
+  return !(end && Date.now() > end + CLOSE_GRACE_MS);
 }
 
 function props_() {

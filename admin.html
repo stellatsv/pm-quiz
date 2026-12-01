@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201162800">
+<link rel="stylesheet" href="styles.css?v=20261201172457">
 </head>
 <body>
 <div class="bar">
@@ -35,11 +35,9 @@
     <h2>Team answers</h2>
     <p class="lede" id="resultsLede">Loading answers…</p>
     <div class="toolbar">
-      <span class="status" id="statusLabel">Submissions open</span>
-      <button class="secondary" id="toggleOpen" type="button">Close submissions</button>
-      <button class="secondary" id="roundBtn" type="button">Start a new round</button>
-      <button class="secondary" id="timerBtn" type="button">Start timer</button>
-      <span class="timerctl" id="timerState" hidden></span>
+      <span class="status" id="statusLabel">Loading…</span>
+      <button class="primary" id="roundBtn" type="button" hidden>Start round</button>
+      <button class="secondary" id="endBtn" type="button" hidden>End round now</button>
       <button class="secondary" id="refreshBtn" type="button">Refresh</button>
     </div>
     <p class="msg" id="resultsMsg" hidden></p>
@@ -61,7 +59,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261201162800;
+window.BUILD=20261201172457;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -77,14 +75,14 @@ window.BUILD=20261201162800;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261201162800"></script>
-<script src="shared.js?v=20261201162800"></script>
+<script src="config.js?v=20261201172457"></script>
+<script src="shared.js?v=20261201172457"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
 const PW_KEY = "delivery-quiz-admin-pw";
 
-let password = null, data = null, key = null, savedKey = null, keyStale = false, keyDirty = false, timer = null, roundArmed = false;
+let password = null, data = null, key = null, savedKey = null, keyStale = false, keyDirty = false, timer = null;
 try{ password = sessionStorage.getItem(PW_KEY); }catch(e){}
 
 function show(view){
@@ -151,69 +149,71 @@ function applyData(){
     const added=PHASES.filter(p=>!saved.order.includes(p)).map(label);
     setMsg($("keyMsg"), `The steps changed since this key was saved${added.length?` (new: ${added.join(", ")})`:""}. Check the positions and days (leave blank for TBD), then save to score the teams.`, true);
   }
-  const open = data.open !== false;
-  $("statusLabel").textContent = open ? "Submissions open" : "Submissions closed";
-  $("statusLabel").classList.toggle("closed", !open);
-  $("toggleOpen").textContent = open ? "Close submissions" : "Reopen submissions";
   if(typeof data.now==="number"){ clockSkew=data.now-Date.now(); timerEnd=Number(data.timerEnd)||0; }
-  tickTimer();
+  tickRound();
   renderResults();
 }
 
-/* ---------- Countdown on everyone's phone ---------- */
+/* ---------- Rounds ----------
+   One button runs everything: "Start round" clears the board, opens submissions and starts the
+   countdown on every phone. At zero, phones send their answers; 30 seconds later submissions
+   close by themselves and everyone sees the results. Then "Start next round" does it again. */
 const TIMER_MIN = Number(cfg.TIMER_MINUTES)||5;
-let timerEnd=0, clockSkew=0;
-$("timerBtn").textContent=`Start ${TIMER_MIN}-minute timer`;
-function tickTimer(){
-  const st=$("timerState"), b=$("timerBtn");
-  if(b.disabled) return;
-  if(!timerEnd){ st.hidden=true; b.textContent=`Start ${TIMER_MIN}-minute timer`; return; }
-  const left=timerEnd-(Date.now()+clockSkew);
-  st.hidden=false;
-  if(left>0){
-    const s=Math.ceil(left/1000);
-    st.textContent=`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} left`;
-    b.textContent="Stop timer";
-  }else{
-    st.textContent="⏱ Time’s up: answers were sent. Close submissions when you’re ready.";
-    b.textContent=`Restart ${TIMER_MIN}-minute timer`;
-  }
+let timerEnd=0, clockSkew=0, armed=null, armTimer=null, busyRound=false, closeCheckFor=0;
+const mmss = ms => { const s=Math.max(0,Math.ceil(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+function roundPhase(){
+  if(!data) return "loading";
+  const open=data.open!==false, left=timerEnd ? timerEnd-(Date.now()+clockSkew) : null;
+  if(!open) return "over";
+  if(left===null) return "ready";
+  return left>0 ? "running" : "wrapping";
 }
-setInterval(tickTimer,1000);
-$("timerBtn").onclick=async()=>{
-  const b=$("timerBtn"), running=timerEnd && timerEnd-(Date.now()+clockSkew)>0;
-  b.disabled=true;
-  try{
-    const r=await api(running ? {action:"stopTimer", password} : {action:"startTimer", password, minutes:TIMER_MIN});
-    if(typeof r.now!=="number"){ throw Object.assign(new Error("old"),{code:"old_backend"}); }
-    clockSkew=r.now-Date.now(); timerEnd=Number(r.timerEnd)||0;
-    setMsg($("resultsMsg"), running ? "Timer stopped." : `Timer started. Phones show it within about 20 seconds; answers are sent automatically when it ends.`);
-  }catch(e){
-    setMsg($("resultsMsg"), e.code==="bad_request"||e.code==="old_backend" ? "The timer needs the updated Apps Script. Paste the new Code.gs and deploy a new version." : "The timer didn’t change. Try again.", true);
-  }finally{ b.disabled=false; tickTimer(); }
-};
-
-/* ---------- Open / close and rounds ---------- */
-$("toggleOpen").onclick=async()=>{
-  const b=$("toggleOpen"), open=data.open!==false;
-  b.disabled=true;
-  try{ await api({action:"setOpen", password, open:!open}); await refresh(true); }
-  catch(e){ setMsg($("resultsMsg"),"That change didn’t save. Try again.",true); }
-  finally{ b.disabled=false; }
-};
-$("roundBtn").onclick=async()=>{
-  const b=$("roundBtn");
-  if(!roundArmed){ roundArmed=true; b.textContent="Select again to clear the board and reopen"; setTimeout(()=>{ roundArmed=false; b.textContent="Start a new round"; },4000); return; }
-  roundArmed=false; b.textContent="Start a new round"; b.disabled=true;
-  try{
-    await api({action:"newRound", password});
-    // A new round always starts open, so teams can play straight away.
-    if(data && data.open===false) await api({action:"setOpen", password, open:true});
-    await refresh(true);
-    setMsg($("resultsMsg"),"New round started. The board is clear, submissions are open and the timer is reset.");
+function tickRound(){
+  const ph=roundPhase(), st=$("statusLabel"), rb=$("roundBtn"), eb=$("endBtn");
+  const left=timerEnd-(Date.now()+clockSkew);
+  st.classList.toggle("closed", ph==="over");
+  st.textContent = ph==="running" ? `Round running · ⏱ ${mmss(left)} left`
+    : ph==="wrapping" ? "Time’s up · collecting the last answers…"
+    : ph==="over" ? "Round over · results are on everyone’s screen"
+    : ph==="ready" ? "Submissions open, no timer running" : "Loading…";
+  rb.hidden = !(ph==="over" || ph==="ready");
+  eb.hidden = ph!=="running";
+  if(!busyRound){
+    rb.textContent = armed==="start" ? "Select again to clear the board and start"
+      : `${ph==="over" ? "Start next round" : "Start round"} (${TIMER_MIN} min)`;
+    eb.textContent = armed==="end" ? "Select again to end the round" : "End round now";
   }
-  catch(e){ setMsg($("resultsMsg"),"The new round didn’t start. Try again.",true); }
-  finally{ b.disabled=false; }
+  // Submissions close 30 s after zero: fetch the final board then.
+  if(ph==="wrapping" && left<-32000 && closeCheckFor!==timerEnd){ closeCheckFor=timerEnd; refresh(true); }
+}
+setInterval(tickRound,1000);
+// Ask for a second select before clearing answers or ending early, so a stray tap can't do it.
+function arm(what){
+  if(armed===what){ armed=null; clearTimeout(armTimer); return true; }
+  armed=what; clearTimeout(armTimer); armTimer=setTimeout(()=>{ armed=null; tickRound(); },4000); tickRound(); return false;
+}
+$("roundBtn").onclick=async()=>{
+  const hasAnswers = data && Array.isArray(data.submissions) && data.submissions.length>0;
+  if(hasAnswers && !arm("start")) return;
+  armed=null; busyRound=true; const b=$("roundBtn"); b.disabled=true; b.textContent="Starting…";
+  try{
+    const r=await api({action:"newRound", password, minutes:TIMER_MIN});
+    if(typeof r.now!=="number") throw Object.assign(new Error("old"),{code:"old_backend"});
+    await refresh(true);
+    setMsg($("resultsMsg"),`Round started: the board is clear, submissions are open and the ${TIMER_MIN}-minute countdown is on every phone (within about 20 seconds).`);
+  }catch(e){
+    setMsg($("resultsMsg"), e.code==="old_backend" ? "Starting rounds needs the updated Apps Script. Paste the new Code.gs and deploy a new version." : "The round didn’t start. Try again.", true);
+  }finally{ busyRound=false; b.disabled=false; tickRound(); }
+};
+$("endBtn").onclick=async()=>{
+  if(!arm("end")) return;
+  busyRound=true; const b=$("endBtn"); b.disabled=true; b.textContent="Ending…";
+  try{
+    const r=await api({action:"endRound", password});
+    clockSkew=r.now-Date.now(); timerEnd=Number(r.timerEnd)||0;
+    setMsg($("resultsMsg"),"Round ended. Phones are sending their answers; results appear in about 30 seconds.");
+  }catch(e){ setMsg($("resultsMsg"),"The round didn’t end. Try again.",true); }
+  finally{ busyRound=false; b.disabled=false; tickRound(); }
 };
 
 /* ---------- Scoring ---------- */
