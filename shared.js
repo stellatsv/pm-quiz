@@ -208,20 +208,24 @@
   const GRIP = '<svg viewBox="0 0 14 20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="2"/><circle cx="11" cy="3" r="2"/><circle cx="3" cy="10" r="2"/><circle cx="11" cy="10" r="2"/><circle cx="3" cy="17" r="2"/><circle cx="11" cy="17" r="2"/></svg>';
 
   /* ---------- Scoring (same on the admin page and the participant results page) ---------- */
-  // The range of correct positions (0-based) for a phase: one slot, or a whole
-  // "any order" block when the phase belongs to one of the key's groups.
+  // The correct positions (0-based) for a phase: its own slot, or every slot held by its
+  // "any order" group. A group can be neighbouring steps (a block) or steps further apart
+  // that are interchangeable, such as two steps that usually run in parallel.
   function block(p, k) {
     const ci = k.order.indexOf(p); if (ci < 0) return null;
     const g = (k.groups || []).find(g => g.includes(p));
-    if (!g) return { lo: ci, hi: ci };
-    const idx = g.map(q => k.order.indexOf(q)).filter(i => i >= 0);
-    return { lo: Math.min(...idx), hi: Math.max(...idx) };
+    const pos = g ? g.map(q => k.order.indexOf(q)).filter(i => i >= 0).sort((a, b) => a - b) : [ci];
+    return { lo: pos[0], hi: pos[pos.length - 1], pos };
   }
-  const posLabel = b => b.lo === b.hi ? `#${b.lo + 1}` : `#${b.lo + 1}–${b.hi + 1}`;
+  // "6", "6–8" for a block, "6/8" for interchangeable steps that aren't neighbours.
+  const slots = b => b.pos.length === 1 ? `${b.lo + 1}`
+    : b.hi - b.lo === b.pos.length - 1 ? `${b.lo + 1}–${b.hi + 1}` : b.pos.map(i => i + 1).join("/");
+  const posLabel = b => `#${slots(b)}`;
 
   function stepResult(st, gi, k) {
     const b = block(st.phase, k); if (!b) return null;
-    const dist = gi < b.lo ? b.lo - gi : gi > b.hi ? gi - b.hi : 0;
+    // Distance to the nearest correct slot (0 when it's in one of them).
+    const dist = Math.min(...b.pos.map(q => Math.abs(gi - q)));
     const c = k.days[st.phase], timed = Number.isInteger(c);
     const daysCredit = !timed ? null : c === 0 ? (st.days === 0 ? 1 : 0) : Math.max(0, 1 - Math.abs(st.days - c) / c);
     return { b, dist, orderCredit: Math.max(0, 1 - dist / 3), c, timed, daysCredit, daysOk: !timed || st.days === c };
@@ -272,5 +276,5 @@
     return rows;
   }
 
-  window.Quiz = { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows };
+  window.Quiz = { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, slots, posLabel, stepResult, scoreSub, teamRows };
 })();

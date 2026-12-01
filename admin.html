@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201172457">
+<link rel="stylesheet" href="styles.css?v=20261201225012">
 </head>
 <body>
 <div class="bar">
@@ -44,7 +44,7 @@
 
     <details class="card keypanel" id="keyPanel">
       <summary>Answer key and scoring</summary>
-      <p class="rules" style="margin-top:12px">Drag the steps into the correct order and enter each one’s days. Sequence: full credit in the right place, two-thirds one place off, one-third two places off. Days: credit falls in a straight line to zero at 100% off. Leave days blank for a TBD step; it then counts for order only. Mark neighbouring steps <strong>Any order</strong> to accept them in any arrangement within their positions. Tap a step’s name to rename it; participants see the new name within about 20 seconds.</p>
+      <p class="rules" style="margin-top:12px">Drag the steps into the correct order and enter each one’s days. Sequence: full credit in the right place, two-thirds one place off, one-third two places off. Days: credit falls in a straight line to zero at 100% off. Leave days blank for a TBD step; it then counts for order only. To accept steps in any order, tap <strong>Any order</strong> on each and give them the same letter: they can then swap places, whether they are neighbours (a block) or further apart (for example steps that run in parallel). Tap again to change the letter or turn it off. Tap a step’s name to rename it; participants see the new name within about 20 seconds.</p>
       <ol class="steps" id="keyRows" style="margin-bottom:8px"></ol>
       <p class="meta" id="groupNote" hidden style="margin:0 0 16px"></p>
       <label class="weight"><span>Balance: <output id="weightOut"></output></span><input type="range" id="weight" min="0" max="100" step="10" value="50"></label>
@@ -59,7 +59,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261201172457;
+window.BUILD=20261201225012;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -75,8 +75,8 @@ window.BUILD=20261201172457;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261201172457"></script>
-<script src="shared.js?v=20261201172457"></script>
+<script src="config.js?v=20261201225012"></script>
+<script src="shared.js?v=20261201225012"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -225,7 +225,8 @@ function renderKeyForm(){
   // Start from the saved order; slot in any new steps where they sit in the list.
   let order = src ? src.order.filter(p=>PHASES.includes(p)) : PHASES.slice();
   PHASES.forEach((p,i)=>{ if(!order.includes(p)) order.splice(Math.min(i,order.length),0,p); });
-  const flexSet=new Set(((src&&src.groups)||[]).flat());
+  // Each saved group gets a letter; steps with the same letter are interchangeable.
+  const tagOf={}; ((src&&src.groups)||[]).forEach((g,i)=>g.forEach(p=>{ tagOf[p]=GROUP_TAGS[i]||GROUP_TAGS[GROUP_TAGS.length-1]; }));
   order.forEach(p=>{
     const days = src && src.days && Number.isInteger(src.days[p]) ? src.days[p] : "";
     const li=document.createElement("li"); li.className="step"; li.dataset.phase=p;
@@ -236,10 +237,14 @@ function renderKeyForm(){
     nm.addEventListener("input",()=>{ keyDirty=true; });
     nm.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); nm.blur(); } });
     const fx=li.querySelector(".flex");
-    fx.setAttribute("aria-label",`${label(p)} can be in any order with the neighbouring steps marked Any order`);
-    const setFlex=on=>{ fx.setAttribute("aria-pressed",String(on)); li.classList.toggle("flexed",on); };
-    setFlex(flexSet.has(p));
-    fx.addEventListener("click",()=>{ setFlex(fx.getAttribute("aria-pressed")!=="true"); keyDirty=true; describeGroups(); });
+    const setTag=t=>{
+      li.dataset.group=t||""; li.classList.toggle("flexed",!!t);
+      fx.setAttribute("aria-pressed",String(!!t)); fx.textContent=t?`Any order · ${t}`:"Any order";
+      fx.setAttribute("aria-label", t ? `${label(p)}: any order with the other steps marked ${t}. Select to change.` : `Let ${label(p)} swap places with other steps`);
+    };
+    setTag(tagOf[p]);
+    // Off → A → B → C → D → off
+    fx.addEventListener("click",()=>{ const i=GROUP_TAGS.indexOf(li.dataset.group); setTag(i<0?GROUP_TAGS[0]:GROUP_TAGS[i+1]); keyDirty=true; describeGroups(); });
     const inp=li.querySelector(".days input"); inp.value=days; inp.setAttribute("aria-label",`Correct days for ${label(p)}`);
     inp.addEventListener("input",()=>{ inp.value=inp.value.replace(/\D/g,"").slice(0,3); keyDirty=true; });
     rows.appendChild(li);
@@ -257,25 +262,24 @@ function renumberKey(){
 }
 makeSortable($("keyRows"), ()=>{ keyDirty=true; renumberKey(); describeGroups(); });
 
-// Neighbouring steps marked "Any order" form one block that can be arranged freely.
+// Steps with the same "Any order" letter form one group: they can swap places, wherever they sit.
+const GROUP_TAGS=["A","B","C","D"];
 function keyGroups(){
-  const groups=[]; let cur=[];
-  [...$("keyRows").children].forEach(li=>{
-    if(li.classList.contains("flexed")) cur.push(li.dataset.phase);
-    else { if(cur.length>1) groups.push(cur); cur=[]; }
-  });
-  if(cur.length>1) groups.push(cur);
-  return groups;
+  const by={};
+  [...$("keyRows").children].forEach(li=>{ const t=li.dataset.group; if(t) (by[t]=by[t]||[]).push(li.dataset.phase); });
+  return GROUP_TAGS.map(t=>by[t]).filter(g=>g && g.length>1);
 }
 function describeGroups(){
   const rows=[...$("keyRows").children], el=$("groupNote");
-  const parts=keyGroups().map(g=>{
-    const idx=g.map(p=>rows.findIndex(r=>r.dataset.phase===p));
-    return `${g.map(label).join(", ")} (positions ${Math.min(...idx)+1}–${Math.max(...idx)+1})`;
-  });
-  const lone=rows.filter((li,i)=>li.classList.contains("flexed") && !(rows[i-1]&&rows[i-1].classList.contains("flexed")) && !(rows[i+1]&&rows[i+1].classList.contains("flexed")));
+  const parts=GROUP_TAGS.map(t=>{
+    const m=rows.map((li,i)=>({li,i})).filter(x=>x.li.dataset.group===t);
+    if(m.length<2) return null;
+    const pos=m.map(x=>x.i), contiguous=pos[pos.length-1]-pos[0]===pos.length-1;
+    return `${t}: ${m.map(x=>label(x.li.dataset.phase)).join(", ")} (positions ${contiguous?`${pos[0]+1}–${pos[pos.length-1]+1}`:pos.map(i=>i+1).join(" and ")})`;
+  }).filter(Boolean);
+  const lone=GROUP_TAGS.filter(t=>rows.filter(li=>li.dataset.group===t).length===1);
   el.hidden=!parts.length && !lone.length;
-  el.textContent=(parts.length?`Any order: ${parts.join("; ")}.`:"")+(lone.length?` ${lone.map(li=>label(li.dataset.phase)).join(", ")} ${lone.length===1?"needs a":"need"} marked neighbour to form a block.`:"");
+  el.textContent=(parts.length?`Any order: ${parts.join("; ")}.`:"")+(lone.length?` Letter ${lone.join(", ")} ${lone.length===1?"is":"are"} on one step only: give at least one more step the same letter.`:"");
 }
 function updateWeight(){ const w=+$("weight").value; $("weightOut").textContent=`sequence ${w}%, days ${100-w}%`; }
 $("weight").addEventListener("input",()=>{ updateWeight(); keyDirty=true; });

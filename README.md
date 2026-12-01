@@ -44,7 +44,7 @@ Every answer is also kept as a row in the **Submissions** tab of your Google She
 
 ## Scoring
 - **Sequence (per phase):** full credit in the right position, two-thirds if one place off, one-third if two places off, nothing beyond that.
-- **Any order blocks:** on the admin page, mark neighbouring steps **Any order** to accept them in any arrangement within their positions. A step placed outside its block is scored by its distance from the nearest edge of the block.
+- **Any order groups:** on the admin page, tap **Any order** on two or more steps and give them the same letter (A, B, C or D). They can then swap places with each other, whether they are neighbours or further apart (for example steps that run in parallel). A step placed elsewhere is scored by its distance from the nearest of the group's positions.
 - **Days left blank (TBD)** count for order only.
 - **Days (per phase):** credit falls in a straight line with the size of the miss, reaching zero at 100% off. If the answer is 10 days, 15 or 5 earns half credit.
 - **Score:** a weighted mix of the two, out of 100. Ties go to the team that submitted first.
