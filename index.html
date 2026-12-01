@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201225244">
+<link rel="stylesheet" href="styles.css?v=20261201225949">
 </head>
 <body>
 <div class="bar">
@@ -52,11 +52,12 @@
     <div class="actions"><button class="secondary" id="editBtn">Edit and resubmit</button></div>
   </section>
 
-  <!-- 4. Closed -->
-  <section id="view-closed" hidden>
+  <!-- 4. Waiting for the host to start a round -->
+  <section id="view-wait" hidden>
     <span class="tag">Dev Summit 2026</span>
-    <h1>Submissions are <mark class="hl">closed</mark></h1>
-    <p class="lede" id="closedLede">The host has closed this round. Hang tight for the results.</p>
+    <h1>Get <mark class="hl">ready</mark></h1>
+    <p class="lede">Wait for the host to start the round. This screen moves on by itself as soon as it begins.</p>
+    <p class="waitteam" id="waitTeam"></p>
   </section>
 
   <!-- 5. Results (after the host closes submissions) -->
@@ -80,7 +81,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261201225244;
+window.BUILD=20261201225949;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -96,8 +97,8 @@ window.BUILD=20261201225244;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261201225244"></script>
-<script src="shared.js?v=20261201225244"></script>
+<script src="config.js?v=20261201225949"></script>
+<script src="shared.js?v=20261201225949"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, slots, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -153,8 +154,8 @@ save();
 
 /* ---------- Views ---------- */
 function show(view){
-  for(const v of ["team","play","done","closed","results"]) $("view-"+v).hidden = v!==view;
-  $("teamChip").hidden = !state.team || view==="team" || view==="closed";
+  for(const v of ["team","play","done","wait","results"]) $("view-"+v).hidden = v!==view;
+  $("teamChip").hidden = !state.team || view==="team";
   $("teamChip").textContent = state.team || "";
   $("teamChip").setAttribute("aria-label", state.team ? `${state.team}. Change team` : "");
   window.scrollTo(0,0);
@@ -172,7 +173,7 @@ function renderTeams(){
   });
   $("startBtn").disabled=!state.team;
 }
-$("startBtn").onclick=()=>{ renderSteps(); show("play"); };
+$("startBtn").onclick=()=>route();
 
 /* ---------- Steps list ---------- */
 
@@ -233,7 +234,7 @@ async function submitAnswer(auto){
     await api({action:"submit", team:state.team, steps, clientId:state.clientId});
     state.submitted=true; state.lastSubmit=steps; state.submittedAt=Date.now(); state.autoSubmitted=auto; save(); renderDone(); show("done");
   }catch(err){
-    if(err.code==="closed"){ show("closed"); }
+    if(err.code==="closed"){ roundRunning=false; showWait(); }
     else if(err.code==="not_configured"){ setMsg(msg,"This quiz isn’t connected to its answer sheet yet. Ask the host to finish setup.",true); }
     else if(err.code==="bad_request"){ setMsg(msg,"The quiz couldn’t accept this answer. Please let the host know.",true); }
     else if(auto){ state.autoFor=0; nextAutoTry=Date.now()+5000; save(); setMsg(msg,"Time’s up, but your answer didn’t send. Trying again…",true); }
@@ -355,16 +356,24 @@ window.addEventListener("pagehide",flush);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flush(); });
 
 /* ---------- Start ---------- */
+// A round is running while submissions are open and the host's countdown is on. Before the
+// first round and between rounds, players can pick a team and then wait on "Get ready".
+// null = not known yet (before the first status check).
+let roundRunning=null;
+function showWait(){
+  $("waitTeam").textContent = state.team ? `You’re playing for ${state.team}.` : "";
+  show("wait");
+}
 function route(){
   if(!state.team){ renderTeams(); show("team"); }
+  else if(roundRunning===false){ showWait(); }
   else if(state.submitted){ renderDone(); show("done"); }
   else { renderSteps(); show("play"); }
 }
 renderTeams();
 route();
 
-// Keep in step with the host: closed/reopened submissions, and new rounds.
-let wasClosed=false;
+// Keep in step with the host: rounds starting and ending, and new step names.
 async function checkStatus(){
   try{
     const r=await api({action:"status"});
@@ -381,16 +390,23 @@ async function checkStatus(){
       if(state.round!==r.round){ state.round=r.round; save(); }
       if(stale) resetAnswers("A new round has started, so your previous answers were cleared.");
     }
-    if(r.open===false){
-      wasClosed=true;
-      if(r.key && state.lastSubmit){ renderResults(r.key); renderLeaderboard(r.submissions,r.key); show("results"); }
-      else { show("closed"); }
+    // An older Apps Script has no timer: then any open round counts as running.
+    const open=r.open!==false, running=open && (typeof r.now!=="number" || Number(r.timerEnd)>0);
+    const was=roundRunning; roundRunning=running;
+    const onTeam=!$("view-team").hidden;
+    if(!open && r.key && state.lastSubmit){
+      // The round is over and this phone took part: show its results until the next round.
+      renderResults(r.key); renderLeaderboard(r.submissions,r.key); show("results");
     }
-    else if(wasClosed || !$("view-closed").hidden){ wasClosed=false; route(); }
+    else if(!running){ if(!onTeam) showWait(); }
+    else if(was!==true && !onTeam){ setMsg($("roundNote"),""); route(); }
   }catch(e){}
+  // Check more often while waiting, so the round starts on every phone within a few seconds.
+  clearTimeout(statusTimer);
+  statusTimer=setTimeout(()=>{ if(document.visibilityState==="visible") checkStatus(); else statusTimer=0; }, roundRunning ? 20000 : 8000);
 }
+let statusTimer=0;
 checkStatus();
-setInterval(()=>{ if(document.visibilityState==="visible") checkStatus(); },20000);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkStatus(); });
 </script>
 </body>

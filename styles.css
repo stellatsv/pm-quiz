@@ -243,3 +243,7 @@ mark.hl{white-space:nowrap;background:var(--accent);color:var(--accent-ink);font
 @keyframes tpulse{50%{opacity:.75}}
 @media (prefers-reduced-motion:reduce){.timer.urgent{animation:none}}
 .timerctl{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.waitteam{margin:20px 0 0;font:700 1.125rem var(--head);color:var(--accent-text)}
+#view-wait h1::after{content:"";display:block;width:56px;height:6px;margin-top:22px;border-radius:3px;background:var(--accent);animation:waitpulse 1.6s ease-in-out infinite}
+@keyframes waitpulse{50%{opacity:.35;transform:scaleX(.6);transform-origin:left}}
+@media (prefers-reduced-motion:reduce){#view-wait h1::after{animation:none}}
