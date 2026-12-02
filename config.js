@@ -5,7 +5,7 @@ window.QUIZ_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbw4sqbtBSvx5zu1hKkk0Q5vJvvydbgXhI65n1rpntmVnRgtBz4an8DkHBlhXuPU43Tr/exec",
 
   // Team names shown on the first screen.
-  TEAMS: ["PMM", "SA", "NET", "EIT", "DevOps", "Support", "DM", "AM", "Sales", "Pre-Sales", "BP", "Product", "TPM", "Management"],
+  TEAMS: ["PMM", "SA", "NET", "EIT", "DevOps", "Support", "DM", "AM", "Sales", "Pre-Sales", "BP", "Product", "TPM", "ITOps", "Management"],
 
   // Length of the countdown the host starts from the admin page.
   TIMER_MINUTES: 5,
