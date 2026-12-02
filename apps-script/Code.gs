@@ -19,7 +19,7 @@ const HEADER = ["Submitted at", "Team", "Total days", "Browser ID", "Answer (JSO
   .concat(Array.from({ length: MAX_PHASES }, (_, i) => "Step " + (i + 1)));
 
 function doGet() {
-  return json(status_());
+  return statusCached_();
 }
 
 function doPost(e) {
@@ -28,12 +28,14 @@ function doPost(e) {
   catch (err) { return json({ ok: false, error: "bad_request" }); }
 
   switch (req.action) {
-    case "status": return json(status_());
+    case "status": return statusCached_();
     case "submit": return submit_(req);
   }
 
   const auth = checkPassword_(req.password);
   if (auth) return json({ ok: false, error: auth });
+  // Anything the host changes must reach phones on their next check, not after the cache expires.
+  if (req.action !== "results") bustStatus_();
 
   switch (req.action) {
     case "results": return results_();
@@ -95,35 +97,39 @@ function submit_(req) {
   const clean = steps.map(s => ({ phase: s.phase, days: s.days }));
   const total = clean.reduce((sum, s) => sum + s.days, 0);
 
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    sheet_().appendRow(
-      [new Date(), team, total, clientId, JSON.stringify(clean)]
-        .concat(clean.map(s => s.phase + " (" + s.days + "d)"))
-    );
-  } finally {
-    lock.releaseLock();
-  }
+  // Save to Script properties: one fast, independent write per answer, so 80 phones sending at
+  // the same moment don't queue for the Sheet. flush_() copies them into the Sheet in batches.
+  const entry = { submittedAt: Date.now(), team: team, total: total, clientId: clientId, steps: clean };
+  props_().setProperty(BUF + entry.submittedAt + "_" + Math.random().toString(36).slice(2, 8), JSON.stringify(entry));
   return json({ ok: true });
 }
 
 /* ---------- Admin ---------- */
 
-// Answers submitted since the current round started.
+// Answers submitted since the current round started: those already in the Sheet plus those
+// still waiting in Script properties (counted once if a copy is in both).
 function roundSubmissions_() {
+  flush_();
   const resetAt = Number(props_().getProperty("RESET_AT") || 0);
   const values = sheet_().getDataRange().getValues();
   const submissions = [];
+  const seen = {};
+  buffered_().forEach(x => {
+    const s = x.entry;
+    if (s.submittedAt <= resetAt) return;
+    seen[s.submittedAt + "|" + s.clientId] = true;
+    submissions.push({ submittedAt: s.submittedAt, team: s.team, total: s.total, clientId: s.clientId, steps: s.steps });
+  });
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     const at = row[0] instanceof Date ? row[0].getTime() : Number(new Date(row[0]));
     if (!at || at <= resetAt) continue;
     let steps = [];
     try { steps = JSON.parse(row[4]); } catch (err) { continue; }
+    if (seen[at + "|" + String(row[3])]) continue;
     submissions.push({ submittedAt: at, team: String(row[1]), total: Number(row[2]), clientId: String(row[3]), steps: steps });
   }
-  return submissions;
+  return submissions.sort((a, b) => a.submittedAt - b.submittedAt);
 }
 
 function results_() {
@@ -238,12 +244,69 @@ function status_() {
   return out;
 }
 
+/* ---------- Answer buffer and phone-status cache ---------- */
+
+const BUF = "S_";
+const STATUS_TTL_S = 3;
+
+function buffered_() {
+  const all = props_().getProperties();
+  return Object.keys(all).filter(k => k.indexOf(BUF) === 0).map(k => {
+    try { return { key: k, entry: JSON.parse(all[k]) }; } catch (err) { return null; }
+  }).filter(Boolean);
+}
+
+// Copy buffered answers into the Sheet in one write, then remove them from the buffer.
+// Skips if another flush is running: the answers are still read from the buffer meanwhile.
+function flush_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(0)) return;
+  try {
+    const items = buffered_().sort((a, b) => a.entry.submittedAt - b.entry.submittedAt);
+    if (!items.length) return;
+    const width = HEADER.length;
+    const rows = items.map(x => {
+      const e = x.entry;
+      const row = [new Date(e.submittedAt), e.team, e.total, e.clientId, JSON.stringify(e.steps)]
+        .concat(e.steps.map(s => s.phase + " (" + s.days + "d)"));
+      while (row.length < width) row.push("");
+      return row.slice(0, width);
+    });
+    const sh = sheet_();
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, width).setValues(rows);
+    SpreadsheetApp.flush();
+    items.forEach(x => props_().deleteProperty(x.key));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Phones check in every few seconds. Answer them from a copy that lives a few seconds, so 80
+// phones cause one Sheet read every few seconds instead of twenty a second. The server time is
+// added fresh to each reply, so countdowns stay exact.
+function statusCached_() {
+  const cache = CacheService.getScriptCache();
+  let body = cache.get("status");
+  if (!body) {
+    const s = status_();
+    delete s.now;
+    body = JSON.stringify(s);
+    if (body.length < 90000) cache.put("status", body, STATUS_TTL_S);
+  }
+  return ContentService.createTextOutput(body.replace(/}$/, ',"now":' + Date.now() + '}'))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function bustStatus_() {
+  CacheService.getScriptCache().remove("status");
+}
+
 function timerEnd_() {
   return Number(props_().getProperty("TIMER_END") || 0);
 }
 
 // Time after the countdown ends for the last automatic answers to arrive.
-const CLOSE_GRACE_MS = 10000;
+const CLOSE_GRACE_MS = 30000;
 
 function isOpen_() {
   if (props_().getProperty("OPEN") === "false") return false;

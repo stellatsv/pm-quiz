@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261202151101">
+<link rel="stylesheet" href="styles.css?v=20261202155050">
 </head>
 <body>
 <div class="bar">
@@ -81,7 +81,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261202151101;
+window.BUILD=20261202155050;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -97,8 +97,8 @@ window.BUILD=20261202151101;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261202151101"></script>
-<script src="shared.js?v=20261202151101"></script>
+<script src="config.js?v=20261202155050"></script>
+<script src="shared.js?v=20261202155050"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, slots, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -237,7 +237,7 @@ async function submitAnswer(auto){
     if(err.code==="closed"){ roundRunning=false; showWait(); }
     else if(err.code==="not_configured"){ setMsg(msg,"This quiz isn’t connected to its answer sheet yet. Ask the host to finish setup.",true); }
     else if(err.code==="bad_request"){ setMsg(msg,"The quiz couldn’t accept this answer. Please let the host know.",true); }
-    else if(auto){ state.autoFor=0; nextAutoTry=Date.now()+5000; save(); setMsg(msg,"Time’s up, but your answer didn’t send. Trying again…",true); }
+    else if(auto){ state.autoFor=0; nextAutoTry=Date.now()+1500+Math.random()*2500; save(); setMsg(msg,"Time’s up, but your answer didn’t send. Trying again…",true); }
     else { setMsg(msg,"The answer didn’t save. Check your connection and select Submit answer again.",true); }
   }finally{ btn.textContent="Submit answer"; updateFooter(); }
 }
@@ -253,7 +253,7 @@ function renderDone(){
 $("editBtn").onclick=()=>{ renderSteps(); show("play"); };
 
 /* ---------- Countdown set by the host ---------- */
-let timerEnd=0, clockSkew=0, nextAutoTry=0;
+let timerEnd=0, clockSkew=0, nextAutoTry=0, autoDelayFor=0;
 const timeLeft = () => timerEnd ? timerEnd-(Date.now()+clockSkew) : Infinity;
 function timeUp(){ return !!timerEnd && timeLeft()<=0; }
 function fmt(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
@@ -271,6 +271,8 @@ function tick(){
   if(up!==wasUp){ wasUp=up; updateFooter(); if(!$("view-done").hidden) renderDone(); }
   // Send this phone's answer once when time runs out (within 10 minutes, so a phone opened
   // long after the round doesn't send an untouched answer).
+  // Each phone waits a random 0–6 s after zero, so 80 phones don't all send in the same second.
+  if(up && autoDelayFor!==timerEnd){ autoDelayFor=timerEnd; nextAutoTry=Math.max(nextAutoTry, Date.now()+Math.random()*6000); }
   if(up && left>-600000 && Date.now()>=nextAutoTry && state.autoFor!==timerEnd && state.team && !$("view-play").hidden && (state.touched || Object.keys(state.days).length)){
     state.autoFor=timerEnd; save(); submitAnswer(true);
   }
@@ -404,13 +406,21 @@ async function checkStatus(){
   }catch(e){}
   // Check more often while waiting, so the round starts on every phone within a few seconds.
   clearTimeout(statusTimer);
-  // Results: check right when submissions close (10 s after zero), so they appear at once.
-  let wait = roundRunning ? 8000 : 4000;
-  if(roundRunning && timerEnd){ const closeIn=timerEnd+CLOSE_GRACE_MS+800-(Date.now()+clockSkew); if(closeIn>0) wait=Math.min(wait,closeIn); }
+  // How often to check: every ~8 s during a round, ~5 s while waiting for one to start, and
+  // every 15 s once this phone shows its results. A little randomness keeps 80 phones from
+  // checking at the same instant. Results: check right when submissions close, so they appear at once.
+  const onResults=!$("view-results").hidden;
+  let wait = (roundRunning ? 8000 : onResults ? 15000 : 5000) + Math.random()*1500;
+  if(roundRunning && timerEnd){
+    const closeIn=timerEnd+CLOSE_GRACE_MS+800+Math.random()*4000-(Date.now()+clockSkew);
+    // Before the close: check right after it. Past it (the server's short cache may still say
+    // "open"): check again soon instead of waiting a full interval.
+    wait = closeIn>0 ? Math.min(wait,closeIn) : 2500+Math.random()*1500;
+  }
   statusTimer=setTimeout(()=>{ if(document.visibilityState==="visible") checkStatus(); else statusTimer=0; }, wait);
 }
 let statusTimer=0;
-const CLOSE_GRACE_MS=10000; // must match the Apps Script
+const CLOSE_GRACE_MS=30000; // must match the Apps Script
 checkStatus();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkStatus(); });
 </script>
