@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261202134319">
+<link rel="stylesheet" href="styles.css?v=20261202143126">
 </head>
 <body>
 <div class="bar">
@@ -38,7 +38,7 @@
       <span class="status" id="statusLabel">Loading…</span>
       <button class="primary" id="roundBtn" type="button" hidden>Start round</button>
       <button class="secondary" id="endBtn" type="button" hidden>End round now</button>
-      <button class="secondary" id="refreshBtn" type="button">Refresh</button>
+      <button class="secondary" id="refreshBtn" type="button" title="Between rounds, also clears earlier answers from the board">Refresh</button>
     </div>
     <p class="msg" id="resultsMsg" hidden></p>
 
@@ -59,7 +59,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261202134319;
+window.BUILD=20261202143126;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -75,8 +75,8 @@ window.BUILD=20261202134319;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261202134319"></script>
-<script src="shared.js?v=20261202134319"></script>
+<script src="config.js?v=20261202143126"></script>
+<script src="shared.js?v=20261202143126"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -134,7 +134,20 @@ async function refresh(quiet){
     setMsg($("resultsMsg"),"Couldn’t load the latest answers. They’ll update when the connection returns.",true);
   }finally{ if(!quiet){ btn.disabled=false; btn.textContent="Refresh"; } }
 }
-$("refreshBtn").onclick=()=>refresh(false);
+// Refresh: while a round runs it just reloads the board. Between rounds it also clears the
+// earlier answers off the board (they stay saved in the Google Sheet).
+$("refreshBtn").onclick=async()=>{
+  const ph=roundPhase();
+  if(ph==="running" || ph==="wrapping" || ph==="loading") return refresh(false);
+  const btn=$("refreshBtn"); btn.disabled=true; btn.textContent="Clearing…";
+  try{
+    await api({action:"clearBoard", password});
+    await refresh(true);
+    setMsg($("resultsMsg"),"Board cleared. Earlier answers are still saved in the Submissions tab of your Google Sheet.");
+  }catch(e){
+    setMsg($("resultsMsg"), e.code==="bad_request" ? "Clearing the board needs the updated Apps Script. Paste the new Code.gs and deploy a new version." : e.code==="round_running" ? "A round is running, so the board wasn’t cleared." : "The board didn’t clear. Try again.", true);
+  }finally{ btn.disabled=false; btn.textContent="Refresh"; tickRound(); }
+};
 
 function applyData(){
   setLabels(data.labels);

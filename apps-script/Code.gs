@@ -51,6 +51,14 @@ function doPost(e) {
       props_().setProperties({ RESET_AT: String(now), OPEN: "true", TIMER_END: String(now + minutes * 60000) });
       return json({ ok: true, timerEnd: now + minutes * 60000, now: Date.now() });
     }
+    case "clearBoard": {
+      // Between rounds: hide earlier answers from the board and reset phones, without starting
+      // a timer. Nothing is deleted: every answer stays in the Submissions tab.
+      if (isOpen_() && timerEnd_() && Date.now() <= timerEnd_() + CLOSE_GRACE_MS) return json({ ok: false, error: "round_running" });
+      props_().setProperties({ RESET_AT: String(Date.now()), OPEN: "true" });
+      props_().deleteProperty("TIMER_END");
+      return json({ ok: true, now: Date.now() });
+    }
     case "endRound": {
       // End early: the countdown jumps to 10 seconds, so every phone hears about it before zero
       // and sends its answer; then submissions close as usual.

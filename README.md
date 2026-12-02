@@ -38,6 +38,8 @@ No sign-in is needed to take the quiz. The admin password is checked by Google A
 4. When the countdown reaches zero, every phone sends its answer automatically (steps with no days count as 0). About 10 seconds later submissions close by themselves, and everyone sees their results and the team leaderboard. Nothing to click.
 5. For the next round, select **Start next round (5 min)** (twice, to confirm, since it clears the board).
 
+Between rounds, **Refresh** also clears earlier answers off the board and sends phones back to the Get ready screen (the answers stay in the Submissions tab of your Sheet). During a round it only reloads the board.
+
 To finish early, select **End round now** (twice): the countdown jumps to 10 seconds and the round wraps up as above. Change the round length with `TIMER_MINUTES` in `config.js`.
 
 Every answer is also kept as a row in the **Submissions** tab of your Google Sheet, including earlier rounds.
