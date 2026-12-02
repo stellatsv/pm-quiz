@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261202155050">
+<link rel="stylesheet" href="styles.css?v=20261202160824">
 </head>
 <body>
 <div class="bar">
@@ -59,7 +59,7 @@
 
 <script>
 // Reload once when a newer version of the site has been published (browsers may cache pages for ~10 min).
-window.BUILD=20261202155050;
+window.BUILD=20261202160824;
 (function(){
   function busy(){ var a=document.activeElement; return document.body && (document.body.classList.contains("is-dragging") || (a && a.tagName==="INPUT")); }
   function check(){
@@ -75,8 +75,8 @@ window.BUILD=20261202155050;
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
 })();
 </script>
-<script src="config.js?v=20261202155050"></script>
-<script src="shared.js?v=20261202155050"></script>
+<script src="config.js?v=20261202160824"></script>
+<script src="shared.js?v=20261202160824"></script>
 <script>
 const { cfg, api, $, setMsg, summaryList, label, defaultLabel, setLabels, makeSortable, GRIP, block, posLabel, stepResult, scoreSub, teamRows } = window.Quiz;
 const TEAMS = cfg.TEAMS, PHASES = cfg.PHASES;
@@ -182,7 +182,7 @@ function applyData(){
 
 /* ---------- Rounds ----------
    One button runs everything: "Start round" clears the board, opens submissions and starts the
-   countdown on every phone. At zero, phones send their answers; 30 seconds later submissions
+   countdown on every phone. At zero, phones send their answers; 20 seconds later submissions
    close by themselves and everyone sees the results. Then "Start next round" does it again. */
 const TIMER_MIN = Number(cfg.TIMER_MINUTES)||5;
 let timerEnd=0, clockSkew=0, armed=null, armTimer=null, busyRound=false, closeCheckFor=0;
@@ -209,8 +209,8 @@ function tickRound(){
       : `${ph==="over" ? "Start next round" : "Start round"} (${TIMER_MIN} min)`;
     eb.textContent = armed==="end" ? "Select again to end the round" : "End round now";
   }
-  // Submissions close 30 s after zero: fetch the final board then.
-  if(ph==="wrapping" && left<-30800 && closeCheckFor!==timerEnd){ closeCheckFor=timerEnd; refresh(true); }
+  // Submissions close 20 s after zero: fetch the final board then.
+  if(ph==="wrapping" && left<-20800 && closeCheckFor!==timerEnd){ closeCheckFor=timerEnd; refresh(true); }
 }
 setInterval(tickRound,1000);
 // Ask for a second select before clearing answers or ending early, so a stray tap can't do it.
@@ -237,7 +237,7 @@ $("endBtn").onclick=async()=>{
   try{
     const r=await api({action:"endRound", password});
     clockSkew=r.now-Date.now(); timerEnd=Number(r.timerEnd)||0;
-    setMsg($("resultsMsg"),"Ending the round: a 10-second countdown is on every phone, then answers are sent and results appear about 30 seconds later.");
+    setMsg($("resultsMsg"),"Ending the round: a 10-second countdown is on every phone, then answers are sent and results appear about 20 seconds later.");
   }catch(e){ setMsg($("resultsMsg"),"The round didn’t end. Try again.",true); }
   finally{ busyRound=false; b.disabled=false; tickRound(); }
 };

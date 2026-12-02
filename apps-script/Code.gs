@@ -306,7 +306,7 @@ function timerEnd_() {
 }
 
 // Time after the countdown ends for the last automatic answers to arrive.
-const CLOSE_GRACE_MS = 30000;
+const CLOSE_GRACE_MS = 20000;
 
 function isOpen_() {
   if (props_().getProperty("OPEN") === "false") return false;

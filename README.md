@@ -35,7 +35,7 @@ No sign-in is needed to take the quiz. The admin password is checked by Google A
 1. Open the admin page, sign in, and fill in **Answer key and scoring** (positions, days, and the sequence/days balance). Save.
 2. Share the quiz link with the teams.
 3. Select **Start round (5 min)**. This clears the board, opens submissions and starts the same countdown on every phone (it appears within about 20 seconds).
-4. When the countdown reaches zero, every phone sends its answer automatically (steps with no days count as 0). About 30 seconds later (so every answer has time to arrive) submissions close by themselves, and everyone sees their results and the team leaderboard. Nothing to click.
+4. When the countdown reaches zero, every phone sends its answer automatically (steps with no days count as 0). About 20 seconds later (so every answer has time to arrive) submissions close by themselves, and everyone sees their results and the team leaderboard. Nothing to click.
 5. For the next round, select **Start next round (5 min)** (twice, to confirm, since it clears the board).
 
 Between rounds, **Refresh** also clears earlier answers off the board and sends phones back to the Get ready screen (the answers stay in the Submissions tab of your Sheet). During a round it only reloads the board.
